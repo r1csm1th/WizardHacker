@@ -90,10 +90,22 @@ let prog=0;try{prog=+localStorage.getItem("wh")||0}catch(e){}
 let lvl=0,idx=0,total=0,ans=0,busy=false,ac=null,muted=false,bpm=100,alarm=false,st=0,ch=null;
 function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id))}
 function silentURL(){const n=8000,b=new Uint8Array(44+n),d=new DataView(b.buffer),w=(o,s)=>[...s].forEach((c,i)=>d.setUint8(o+i,c.charCodeAt(0)));w(0,"RIFF");d.setUint32(4,36+n,true);w(8,"WAVEfmt ");d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,"data");d.setUint32(40,n,true);b.fill(128,44);return URL.createObjectURL(new Blob([b],{type:"audio/wav"}))}
-function A(){try{if(navigator.audioSession)navigator.audioSession.type="playback";if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=="running")ac.resume();if(!A.k){A.k=1;try{const a=new Audio(silentURL());a.loop=true;a.play().catch(()=>{})}catch(e){}}}catch(e){}}
-function tone(f,d,t,v){if(!ac||muted)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(n+d)}
-const bass=[110,110,130.8,98],pent=[220,261.6,293.7,329.6,392,329.6,293.7,261.6];
-function tick(){if(ac&&ac.state!="running"&&ac.state!="closed"){try{ac.resume()}catch(e){}}if(ac){if(st%2==0)tone(alarm?(st%4?116:164):bass[(st>>3)%4],.25,"sawtooth",.2);tone(pent[st%8]*(alarm?1.5:1),.14,"triangle",.22);if(alarm&&st%4==0)tone(880,.1,"square",.06)}st++;setTimeout(tick,30000/bpm)}tick();
+function A(){try{if(navigator.audioSession)navigator.audioSession.type="playback";if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();M=ac.createDynamicsCompressor();M.connect(ac.destination)}if(ac.state!=="running")ac.resume();if(!A.k){A.k=1;try{const a=new Audio(silentURL());a.loop=true;a.play().catch(()=>{})}catch(e){}}}catch(e){}}
+function tone(f,d,t,v){if(!ac||muted)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(M||ac.destination);o.start();o.stop(n+d)}
+let M=null,NB=null;
+const mf=m=>440*Math.pow(2,(m-69)/12),ROOT=[50,46,48,45],CH=[[62,65,69,74],[58,62,65,70],[60,64,67,72],[57,61,64,69]],
+LEAD=[[74,0,0,69,74,0,77,0],[77,0,0,74,70,0,74,0],[72,0,76,0,79,0,76,74],[76,0,73,0,69,0,76,0]],ARP=[0,1,2,3,2,1,2,3];
+function nz(d,v,hp){if(!ac||muted)return;if(!NB){NB=ac.createBuffer(1,Math.floor(ac.sampleRate*.3),ac.sampleRate);const a=NB.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}
+const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),n=ac.currentTime;s.buffer=NB;f.type="highpass";f.frequency.value=hp;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);s.connect(f);f.connect(g);g.connect(M||ac.destination);s.start();s.stop(n+d)}
+function kick(){if(!ac||muted)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.frequency.setValueAtTime(190,n);o.frequency.exponentialRampToValueAtTime(50,n+.12);g.gain.setValueAtTime(.5,n);g.gain.exponentialRampToValueAtTime(.001,n+.18);o.connect(g);g.connect(M||ac.destination);o.start();o.stop(n+.2)}
+function tick(){if(ac&&ac.state!="running"&&ac.state!="closed"){try{ac.resume()}catch(e){}}
+if(ac){const b=(st>>3)&3,k=st&7,al=alarm,root=al?(b&1?56:50):ROOT[b],ch=CH[b],ms=15000/bpm,up=al?12:0;
+tone(mf(root+(k%4==2?12:0)),.22,"sawtooth",.17);
+tone(mf(ch[ARP[k]]+up),.11,"square",.07);setTimeout(()=>tone(mf(ch[ARP[(k+1)&7]]+up),.11,"square",.06),ms);
+const ld=LEAD[b][k];if(ld&&!al)tone(mf(ld),.3,"square",.12);
+if(al&&k%4==0)tone(k%8?660:880,.2,"square",.1);
+if(k==0||k==4)kick();if(k==2||k==6)nz(.12,.18,1500);if(k&1)nz(.04,.08,6000)}
+st++;setTimeout(tick,30000/bpm)}tick();
 $("#mute").onclick=()=>{muted=!muted;$("#mute").textContent=muted?"🔇":"🔊"};
 function buildMap(){$("#ts").textContent="Stars: "+ts();$("#grid").innerHTML=B.map((b,i)=>`<button class="bld ${i<prog?"done":""}" data-i="${i}" ${i>prog?"disabled":""}><span>${i>prog?"🔒":b[1]}</span>${b[0]}<br>${i<prog?"★".repeat(S.st[i]||0)+"☆".repeat(3-(S.st[i]||0)):""}</button>`).join("");document.querySelectorAll(".bld").forEach(b=>b.onclick=()=>startLevel(+b.dataset.i))}
 function startLevel(i,from){from=from||0;lvl=i;total=S.d=="easy"?4+Math.ceil(i/4):Math.min(10,4+Math.ceil(i/2));idx=from;gY=TOP+total*FH+50;wy=TOP+from*FH;C=null;strikes=0;hints=3;if(!from)mis=0;$("#bn").textContent=B[i][1]+" "+B[i][0];show("game");sizeSc();next();$("#spell").textContent="Mission: hack the "+B[i][0]+"!";setTimeout(()=>{if($("#spell").textContent.startsWith("Mission"))$("#spell").textContent=""},2500)}
