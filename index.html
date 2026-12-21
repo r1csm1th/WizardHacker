@@ -89,10 +89,10 @@ const B=[["Bank","🏦"],["Shop","🏪"],["School","🏫"],["Library","📚"],["
 let prog=0;try{prog=+localStorage.getItem("wh")||0}catch(e){}
 let lvl=0,idx=0,total=0,ans=0,busy=false,ac=null,muted=false,bpm=100,alarm=false,st=0,ch=null;
 function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id))}
-function A(){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}catch(e){}}
+function A(){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=="running")ac.resume()}catch(e){}}
 function tone(f,d,t,v){if(!ac||muted)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(n+d)}
 const bass=[55,55,65.4,49],pent=[220,261.6,293.7,329.6,392,329.6,293.7,261.6];
-function tick(){if(ac){if(st%2==0)tone(alarm?(st%4?58:82):bass[(st>>3)%4],.25,"sawtooth",.09);tone(pent[st%8]*(alarm?1.5:1),.12,"triangle",.07);if(alarm&&st%4==0)tone(880,.1,"square",.03)}st++;setTimeout(tick,30000/bpm)}tick();
+function tick(){if(ac&&ac.state!="running"&&ac.state!="closed"){try{ac.resume()}catch(e){}}if(ac){if(st%2==0)tone(alarm?(st%4?58:82):bass[(st>>3)%4],.25,"sawtooth",.09);tone(pent[st%8]*(alarm?1.5:1),.12,"triangle",.07);if(alarm&&st%4==0)tone(880,.1,"square",.03)}st++;setTimeout(tick,30000/bpm)}tick();
 $("#mute").onclick=()=>{muted=!muted;$("#mute").textContent=muted?"🔇":"🔊"};
 function buildMap(){$("#ts").textContent="Stars: "+ts();$("#grid").innerHTML=B.map((b,i)=>`<button class="bld ${i<prog?"done":""}" data-i="${i}" ${i>prog?"disabled":""}><span>${i>prog?"🔒":b[1]}</span>${b[0]}<br>${i<prog?"★".repeat(S.st[i]||0)+"☆".repeat(3-(S.st[i]||0)):""}</button>`).join("");document.querySelectorAll(".bld").forEach(b=>b.onclick=()=>startLevel(+b.dataset.i))}
 function startLevel(i,from){from=from||0;lvl=i;total=S.d=="easy"?4+Math.ceil(i/4):Math.min(10,4+Math.ceil(i/2));idx=from;gY=TOP+total*FH+50;wy=TOP+from*FH;C=null;strikes=0;hints=3;if(!from)mis=0;$("#bn").textContent=B[i][1]+" "+B[i][0];show("game");sizeSc();next();$("#spell").textContent="Mission: hack the "+B[i][0]+"!";setTimeout(()=>{if($("#spell").textContent.startsWith("Mission"))$("#spell").textContent=""},2500)}
@@ -167,7 +167,7 @@ function dress(){const H=HATS[S.c[0]],G=GL[S.c[1]][0],O=OR[S.c[2]][0];
 const m=`<line x1="104" y1="40" x2="104" y2="146" stroke="#a66a2a" stroke-width="5"/><circle cx="104" cy="36" r="9" fill="${O}"/><path d="M28 112 L92 112 L102 146 L18 146Z" fill="${H[1]}"/><path d="M38 78 Q60 132 82 78Z" fill="#f2f2f2"/><circle cx="60" cy="74" r="20" fill="#f5c9a0"/><path d="M60 4 L28 56 L92 56Z" fill="${H[0]}"/><ellipse cx="60" cy="56" rx="40" ry="8" fill="${H[1]}"/><circle cx="60" cy="30" r="5" fill="#ffe66b"/><rect x="38" y="66" width="19" height="11" rx="4" fill="#000" stroke="${G}"/><rect x="63" y="66" width="19" height="11" rx="4" fill="#000" stroke="${G}"/><line x1="57" y1="70" x2="63" y2="70" stroke="#000" stroke-width="3"/><path d="M41 68 L47 68" stroke="${G}" stroke-width="2"/><path d="M66 68 L72 68" stroke="${G}" stroke-width="2"/><path d="M51 86 Q60 91 69 86" stroke="#a33" stroke-width="2" fill="none"/>`;
 $("#wz").innerHTML=m;wzImg.src="data:image/svg+xml;utf8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150" width="120" height="150">'+m+"</svg>")}
 dress();
-function say(t){if(!S.v||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.9;u.lang="en-GB";speechSynthesis.speak(u)}catch(e){}}
+function say(t){if(!S.v||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.9;u.lang="en-GB";u.onend=u.onerror=()=>{try{ac&&ac.resume()}catch(e){}};speechSynthesis.speak(u)}catch(e){}}
 function sayPz(){if(cur)say(cur.say)}
 $("#seq").onclick=sayPz;
 function pl(){return Math.min(7,S.d=="easy"?Math.min(3,Math.round(lvl*.3)):S.d=="hard"?Math.round(lvl*.85):Math.round(lvl*.55))}
@@ -211,6 +211,7 @@ let mpT=0;
 $("#mp").onclick=()=>{const b=$("#mp");if(!mpT){b.textContent="Leave? Tap again";mpT=setTimeout(()=>{mpT=0;b.textContent="Map"},2500);return}
 clearTimeout(mpT);mpT=0;b.textContent="Map";C=null;ch=null;alarm=false;bpm=100;bul=[];document.body.classList.remove("al");$("#chase").style.display="none";$("#pz").style.display="block";$("#spell").textContent="";
 try{speechSynthesis.cancel()}catch(e){}busy=false;buildMap();show("map")};
+addEventListener("pointerdown",()=>{if(ac)A()},{passive:true});
 $("#go").onclick=()=>{A();buildMap();show("map")};
 const cv=$("#rain"),cx=cv.getContext("2d");let cols=[],W=0,H=0;
 function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight;cols=Array.from({length:Math.ceil(W/16)},()=>r(0,H/16))}rs();addEventListener("resize",rs);
